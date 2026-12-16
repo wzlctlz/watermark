@@ -10,7 +10,7 @@ const AMAP_WEB_KEY = '1b67b1cda76952d5d05398af1dc1ba3e'
 
 // 应用版本（与调试导出 schema 对应）
 // 版本号格式：vYYYYMMDD（不含连字符）
-const APP_VERSION = 'v20261216-2340'
+const APP_VERSION = 'v20261216-2342'
 // 资源占用限制（MB），超过阈值时自动延迟处理释放内存
 const MEM_LIMIT_MB = 350
 // 内存压力检测间隔（ms）
@@ -931,7 +931,7 @@ function initInteractiveMap() {
     var map = L.map(box, {
       center: [28.0037, 120.6985],   // 默认温州（定位源就绪后会被覆盖）
       zoom: initialZoom,
-      zoomControl: true,
+      zoomControl: false,   // 隐藏 +/- 按钮，保留拖拽与双指/滚轮缩放
       attributionControl: false,
       preferCanvas: false
     })
