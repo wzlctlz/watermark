@@ -7,11 +7,11 @@
 
   <!-- 书签/桌面图标：SVG 矢量优先，多尺寸 PNG 兜底 -->
   <!-- 每个图标 URL 带 ?v=版本号 作为缓存键：版本推进即 URL 变化，浏览器重新下载，书签在下次访问时拉取新版 -->
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=v20261216-2344">
-  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=v20261216-2344">
-  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=v20261216-2344">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=v20261216-2344">
-  <link rel="manifest" href="manifest.webmanifest?v=v20261216-2344">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=v20261216-2346">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=v20261216-2346">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=v20261216-2346">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=v20261216-2346">
+  <link rel="manifest" href="manifest.webmanifest?v=v20261216-2346">
   <meta name="theme-color" content="#f1f5f9">
 
   <!-- Leaflet 交互地图（本地化，避免 CDN 不稳定）：高德瓦片可拖拽/缩放，与安卓端实时地图一致 -->
@@ -459,23 +459,21 @@
           </div>
           <div>
             <div class="flex items-center justify-between mb-1.5">
-              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">GCJ坐标</span>
-              <label class="switch"><input type="checkbox" id="showCoords" checked><span class="slider"></span></label>
-            </div>
-            <input id="coordsText" type="text" autocomplete="off" placeholder="经度E，纬度N（高德GCJ-02坐标）"
-              class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm text-slate-800 dark:text-slate-100 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 transition">
-          </div>
-          <div>
-            <div class="flex items-center justify-between mb-1.5">
               <span class="text-xs font-medium text-slate-500 dark:text-slate-400">拍摄日期</span>
               <label class="switch"><input type="checkbox" id="showDate" checked><span class="slider"></span></label>
             </div>
             <input id="dateText" type="text" placeholder="YYYY-MM-DD（自动从EXIF获取）"
               class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm text-slate-800 dark:text-slate-100 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 transition">
           </div>
+          <!-- GCJ坐标：仅保留开关；坐标值由定位源自动写入隐藏字段，不再提供手动输入框 -->
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">GCJ坐标</span>
+            <label class="switch"><input type="checkbox" id="showCoords" checked><span class="slider"></span></label>
+            <input id="coordsText" type="hidden" autocomplete="off">
+          </div>
           <div>
             <div class="flex items-center justify-between mb-1.5">
-              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">地图（可拖动缩放，水印取当前视野）</span>
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">地图</span>
               <label class="switch"><input type="checkbox" id="showMap" checked><span class="slider"></span></label>
             </div>
             <!-- 交互地图：可拖拽平移、滚轮/双指缩放；十字光标即水印取图中心。与安卓端实时 MapView 一致 -->
@@ -568,8 +566,8 @@
   <script src="js/coord-transform.js"></script>
   <script src="js/exif-utils.js"></script>
   <script src="js/watermark.js"></script>
-  <script src="js/watermark-chunked.js?v=20261216e"></script>
-  <script src="js/app.js?v=20261216e"></script>
+  <script src="js/watermark-chunked.js?v=20261216f"></script>
+  <script src="js/app.js?v=20261216f"></script>
 
   <script>
     // 日志卡片展开 / 收起
