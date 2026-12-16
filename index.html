@@ -7,11 +7,11 @@
 
   <!-- 书签/桌面图标：SVG 矢量优先，多尺寸 PNG 兜底 -->
   <!-- 每个图标 URL 带 ?v=版本号 作为缓存键：版本推进即 URL 变化，浏览器重新下载，书签在下次访问时拉取新版 -->
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=v20261216-2320">
-  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=v20261216-2320">
-  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=v20261216-2320">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=v20261216-2320">
-  <link rel="manifest" href="manifest.webmanifest?v=v20261216-2320">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=v20261216-2340">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=v20261216-2340">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=v20261216-2340">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=v20261216-2340">
+  <link rel="manifest" href="manifest.webmanifest?v=v20261216-2340">
   <meta name="theme-color" content="#f1f5f9">
 
   <!-- Leaflet 交互地图（本地化，避免 CDN 不稳定）：高德瓦片可拖拽/缩放，与安卓端实时地图一致 -->
@@ -342,16 +342,15 @@
       .add-cell .plus::before { height: 20px !important; }
       .add-cell .plus::after { width: 20px !important; }
 
-      /* 水印配置：手机也用两列（6 项变 3 行，最大程度省高） */
-      #configBody > div.grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 6px 10px !important; }
+      /* 水印配置：单列，每条信息两行（名称+开关 / 输入框），不再两列并排 */
+      #configBody > div.grid { grid-template-columns: 1fr !important; gap: 7px !important; }
       #configBody .mb-1\.5 { margin-bottom: 2px !important; }
-      #configBody input[type=text] { padding: 4px 8px !important; font-size: 12px !important; border-radius: 8px !important; line-height: 1.4 !important; }
-      #configBody .sm\:col-span-2 { grid-column: span 2 / span 2 !important; }
+      #configBody input[type=text] { padding: 5px 9px !important; font-size: 12px !important; border-radius: 8px !important; line-height: 1.4 !important; }
       #configBody .switch { width: 32px !important; height: 18px !important; }
       #configBody .switch .slider:before { height: 12px !important; width: 12px !important; }
       #configBody .switch input:checked + .slider:before { transform: translateX(14px) !important; }
-      /* 配置区标题行的操作按钮收紧 */
-      #configBody button, .glass-card > div.px-5 button { padding: 3px 8px !important; font-size: 11px !important; }
+      /* 配置区顶部收起按钮收紧 */
+      .glass-card > div.px-5 button { padding: 3px 8px !important; font-size: 11px !important; }
 
       /* 地图：压缩高度，仍是交互地图 */
       .wm-leaflet { height: 118px !important; }
@@ -359,11 +358,9 @@
       #configBody .mt-2 { margin-top: 4px !important; }
       #configBody .mt-2 button { padding: 4px 8px !important; font-size: 11px !important; }
 
-      /* 操作按钮 */
-      #configBody .mt-5 { margin-top: 6px !important; }
+      /* 操作按钮：四键同排，同尺寸 */
       .btn-gradient, .btn-ghost { border-radius: 10px !important; }
-      #configBody .mt-5 button { padding: 6px !important; }
-      section.grid button { padding-top: 8px !important; padding-bottom: 8px !important; border-radius: 10px !important; }
+      section.grid button { padding-top: 9px !important; padding-bottom: 9px !important; padding-left: 2px !important; padding-right: 2px !important; border-radius: 10px !important; font-size: 12px !important; }
 
       /* 日志头 */
       #logCard > div.px-5 { padding: 5px 10px !important; }
@@ -400,12 +397,6 @@
 
     <!-- ===== 步骤 1：添加照片 ===== -->
     <section class="glass-card">
-      <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-700/50 flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <span class="flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500 text-white text-sm font-bold">1</span>
-          <h2 class="text-[15px] font-semibold text-slate-800 dark:text-slate-100">添加照片</h2>
-        </div>
-      </div>
       <div class="p-5">
         <div id="statsCard" class="stat-row mb-4">
           <div class="stat-chip" title="总计">
@@ -438,20 +429,15 @@
       </div>
     </section>
 
-    <!-- ===== 步骤 2：水印配置 ===== -->
+    <!-- ===== 步骤 2：水印配置（标题栏已去掉，仅保留操作按钮，空间让给配置内容） ===== -->
     <section class="glass-card">
-      <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-700/50 flex items-center gap-3">
-        <span class="flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500 text-white text-sm font-bold">2</span>
-        <h2 class="text-[15px] font-semibold text-slate-800 dark:text-slate-100">水印配置</h2>
-        <div class="ml-auto flex items-center gap-2">
-          <button onclick="event.stopPropagation();loadPhotoInfo()" title="手动指定某张照片为定位源（默认自动取首张带GPS照片，或拖动地图选择）"
-            class="px-3 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20 text-xs font-medium transition active:scale-95">选定位源照片</button>
-          <button id="configToggle" onclick="toggleConfig()"
-            class="px-2 py-1.5 rounded-lg text-xs text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 transition">收起 ▲</button>
-        </div>
+      <div class="px-5 pt-3 pb-1 flex items-center justify-end gap-2">
+        <button id="configToggle" onclick="toggleConfig()"
+          class="px-2 py-1.5 rounded-lg text-xs text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 transition">收起 ▲</button>
       </div>
-      <div class="p-5" id="configBody">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4">
+      <div class="px-5 pb-5 pt-2" id="configBody">
+        <!-- 每条配置独占一行：上一行=名称+开关，下一行=输入框；不再两列并排 -->
+        <div class="grid grid-cols-1 gap-x-5 gap-y-3">
           <div>
             <div class="flex items-center justify-between mb-1.5">
               <span class="text-xs font-medium text-slate-500 dark:text-slate-400">项目名称</span>
@@ -492,7 +478,7 @@
             <input id="dateText" type="text" placeholder="YYYY-MM-DD（自动从EXIF获取）"
               class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm text-slate-800 dark:text-slate-100 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 transition">
           </div>
-          <div class="sm:col-span-2">
+          <div>
             <div class="flex items-center justify-between mb-1.5">
               <span class="text-xs font-medium text-slate-500 dark:text-slate-400">地图（可拖动缩放，水印取当前视野）</span>
               <label class="switch"><input type="checkbox" id="showMap" checked><span class="slider"></span></label>
@@ -512,24 +498,21 @@
             <div id="locationInfo" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed"></div>
           </div>
         </div>
-
-        <div class="flex gap-3 mt-5">
-          <button id="processBtn" onclick="startBatchProcess()"
-            class="flex-1 btn-gradient rounded-xl py-2.5 font-medium active:scale-[.98]">批量加水印</button>
-          <button onclick="clearAll()"
-            class="flex-1 btn-ghost rounded-xl py-2.5 font-medium active:scale-[.98]">清空</button>
-        </div>
       </div>
     </section>
 
-    <!-- ===== 步骤 3：处理与导出 ===== -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <!-- ===== 操作区：四个按钮同级、同样式、同尺寸 ===== -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <button id="processBtn" onclick="startBatchProcess()"
+        class="flex items-center justify-center btn-gradient rounded-2xl py-3.5 font-medium active:scale-[.98]">批量加水印</button>
+      <button onclick="clearAll()"
+        class="flex items-center justify-center btn-ghost rounded-2xl py-3.5 font-medium active:scale-[.98]">清空</button>
       <button id="downloadBtn" onclick="downloadAll()" disabled
-        class="flex items-center justify-center gap-2 btn-ghost rounded-2xl py-3.5 font-medium active:scale-[.98] disabled:opacity-40 disabled:cursor-not-allowed">
+        class="flex items-center justify-center btn-ghost rounded-2xl py-3.5 font-medium active:scale-[.98] disabled:opacity-40 disabled:cursor-not-allowed">
         生成压缩包
       </button>
       <button id="albumBtn" onclick="saveToAlbum()" disabled
-        class="flex items-center justify-center gap-2 btn-gradient rounded-2xl py-3.5 font-medium active:scale-[.98] disabled:opacity-40 disabled:cursor-not-allowed">
+        class="flex items-center justify-center btn-gradient rounded-2xl py-3.5 font-medium active:scale-[.98] disabled:opacity-40 disabled:cursor-not-allowed">
         保存到相册
       </button>
     </section>
@@ -590,8 +573,8 @@
   <script src="js/coord-transform.js"></script>
   <script src="js/exif-utils.js"></script>
   <script src="js/watermark.js"></script>
-  <script src="js/watermark-chunked.js?v=20261216b"></script>
-  <script src="js/app.js?v=20261216b"></script>
+  <script src="js/watermark-chunked.js?v=20261216c"></script>
+  <script src="js/app.js?v=20261216c"></script>
 
   <script>
     // 配置卡片收起 / 展开
