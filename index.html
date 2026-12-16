@@ -7,11 +7,11 @@
 
   <!-- 书签/桌面图标：SVG 矢量优先，多尺寸 PNG 兜底 -->
   <!-- 每个图标 URL 带 ?v=版本号 作为缓存键：版本推进即 URL 变化，浏览器重新下载，书签在下次访问时拉取新版 -->
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=v20261216-2342">
-  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=v20261216-2342">
-  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=v20261216-2342">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=v20261216-2342">
-  <link rel="manifest" href="manifest.webmanifest?v=v20261216-2342">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=v20261216-2344">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=v20261216-2344">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=v20261216-2344">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=v20261216-2344">
+  <link rel="manifest" href="manifest.webmanifest?v=v20261216-2344">
   <meta name="theme-color" content="#f1f5f9">
 
   <!-- Leaflet 交互地图（本地化，避免 CDN 不稳定）：高德瓦片可拖拽/缩放，与安卓端实时地图一致 -->
@@ -250,12 +250,13 @@
     }
 
     /* ===== 开关 ===== */
-    .switch { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; }
+    /* 开关：高度与 text-xs 字高一致（约 18px），宽 32px，桌面/手机同尺寸 */
+    .switch { position: relative; display: inline-block; width: 32px; height: 18px; flex-shrink: 0; vertical-align: middle; }
     .switch input { opacity: 0; width: 0; height: 0; }
-    .switch .slider { position: absolute; inset: 0; background: #cbd5e1; border-radius: 22px; cursor: pointer; transition: .25s; }
-    .switch .slider:before { content: ''; position: absolute; height: 16px; width: 16px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .25s; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+    .switch .slider { position: absolute; inset: 0; background: #cbd5e1; border-radius: 18px; cursor: pointer; transition: .25s; }
+    .switch .slider:before { content: ''; position: absolute; height: 14px; width: 14px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: .25s; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
     .switch input:checked + .slider { background: var(--primary); }
-    .switch input:checked + .slider:before { transform: translateX(18px); }
+    .switch input:checked + .slider:before { transform: translateX(14px); }
 
     /* ===== 缩放滑块 ===== */
     /* ===== 交互地图（Leaflet + 高德瓦片，可拖拽缩放） ===== */
@@ -342,15 +343,13 @@
       .add-cell .plus::before { height: 20px !important; }
       .add-cell .plus::after { width: 20px !important; }
 
-      /* 水印配置：单列，每条信息两行（名称+开关 / 输入框），不再两列并排 */
-      #configBody > div.grid { grid-template-columns: 1fr !important; gap: 7px !important; }
-      #configBody .mb-1\.5 { margin-bottom: 2px !important; }
-      #configBody input[type=text] { padding: 5px 9px !important; font-size: 12px !important; border-radius: 8px !important; line-height: 1.4 !important; }
+      /* 水印配置：单列，每条信息两行（名称+开关 / 输入框），加大行距避免拥挤 */
+      #configBody > div.grid { grid-template-columns: 1fr !important; gap: 14px !important; }
+      #configBody .mb-1\.5 { margin-bottom: 6px !important; }
+      #configBody input[type=text] { padding: 6px 10px !important; font-size: 12px !important; border-radius: 8px !important; line-height: 1.4 !important; }
       #configBody .switch { width: 32px !important; height: 18px !important; }
-      #configBody .switch .slider:before { height: 12px !important; width: 12px !important; }
+      #configBody .switch .slider:before { height: 14px !important; width: 14px !important; }
       #configBody .switch input:checked + .slider:before { transform: translateX(14px) !important; }
-      /* 配置区顶部收起按钮收紧 */
-      .glass-card > div.px-5 button { padding: 3px 8px !important; font-size: 11px !important; }
 
       /* 地图：压缩高度，仍是交互地图 */
       .wm-leaflet { height: 118px !important; }
@@ -429,15 +428,11 @@
       </div>
     </section>
 
-    <!-- ===== 步骤 2：水印配置（标题栏已去掉，仅保留操作按钮，空间让给配置内容） ===== -->
+    <!-- ===== 水印配置（标题栏/收起按钮已去掉，全部空间让给配置内容） ===== -->
     <section class="glass-card">
-      <div class="px-5 pt-3 pb-1 flex items-center justify-end gap-2">
-        <button id="configToggle" onclick="toggleConfig()"
-          class="px-2 py-1.5 rounded-lg text-xs text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 transition">收起 ▲</button>
-      </div>
-      <div class="px-5 pb-5 pt-2" id="configBody">
+      <div class="px-5 py-5" id="configBody">
         <!-- 每条配置独占一行：上一行=名称+开关，下一行=输入框；不再两列并排 -->
-        <div class="grid grid-cols-1 gap-x-5 gap-y-3">
+        <div class="grid grid-cols-1 gap-x-5 gap-y-5">
           <div>
             <div class="flex items-center justify-between mb-1.5">
               <span class="text-xs font-medium text-slate-500 dark:text-slate-400">项目名称</span>
@@ -573,22 +568,10 @@
   <script src="js/coord-transform.js"></script>
   <script src="js/exif-utils.js"></script>
   <script src="js/watermark.js"></script>
-  <script src="js/watermark-chunked.js?v=20261216d"></script>
-  <script src="js/app.js?v=20261216d"></script>
+  <script src="js/watermark-chunked.js?v=20261216e"></script>
+  <script src="js/app.js?v=20261216e"></script>
 
   <script>
-    // 配置卡片收起 / 展开
-    function toggleConfig() {
-      var body = document.getElementById('configBody')
-      var toggle = document.getElementById('configToggle')
-      if (body.style.display === 'none') {
-        body.style.display = ''
-        toggle.textContent = '收起 ▲'
-      } else {
-        body.style.display = 'none'
-        toggle.textContent = '展开 ▼'
-      }
-    }
     // 日志卡片展开 / 收起
     function toggleLog(header) {
       var body = document.getElementById('logBody')
