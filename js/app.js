@@ -10,7 +10,7 @@ const AMAP_WEB_KEY = '1b67b1cda76952d5d05398af1dc1ba3e'
 
 // 应用版本（与调试导出 schema 对应）
 // 版本号格式：vYYYYMMDD（不含连字符）
-const APP_VERSION = 'v20260818-2252'
+const APP_VERSION = 'v20261216-2320'
 // 资源占用限制（MB），超过阈值时自动延迟处理释放内存
 const MEM_LIMIT_MB = 350
 // 内存压力检测间隔（ms）
@@ -35,6 +35,11 @@ const state = {
   // 照片选择模式
   selectMode: false,
   selectedIdx: -1,
+  // 交互地图（Leaflet + 高德瓦片，与安卓端实时 MapView 一致）
+  map: null,            // L.Map 实例
+  mapMarker: null,      // 定位源标记
+  mapReady: false,
+  mapSyncTimer: null,   // 地图拖动/缩放后的防抖定时器（地址+水印图同步）
 }
 
 // ===== 强制刷新书签/桌面图标（浏览器无直接 API，靠改 URL 缓存键实现）=====
@@ -93,6 +98,19 @@ window.refreshFavicon = refreshFavicon;
   })
 })()
 
+/**
+ * 是否具备「系统分享保存到照片」能力（移动端 Safari/Chrome）。
+ * 桌面 Chrome 的 navigator.canShare 可能对任意 File 返回 true，但不能保存到相册，
+ * 故用 UA 兜底：仅移动端走系统分享；PC 端走 showDirectoryPicker() 目录选择保存。
+ */
+function canShareToPhotos() {
+  if (!(navigator.share && navigator.canShare)) return false
+  var ua = navigator.userAgent || ''
+  var isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua)
+  if (!isMobile) return false
+  try { return navigator.canShare({ files: [new File(['x'], 't.txt')] }) } catch (e) { return false }
+}
+
 // ===== 初始化 =====
 // 由于 app.js 在 </body> 前加载，DOM 已就绪，直接执行初始化
 // 不依赖 DOMContentLoaded（某些浏览器环境下可能已触发，导致 handler 不执行）
@@ -104,6 +122,7 @@ function initApp() {
   setupDragDrop()
   setupFileInputs()
   loadSavedConfig()
+  initInteractiveMap()
 
   // ===== 全局事件捕获（记录所有事件和响应，带时间戳）=====
   // 全局错误捕获
@@ -290,8 +309,9 @@ function resetToHome() {
     state.sharedAddress = null
     state.selectMode = false
     state.selectedIdx = -1
-    var mapPreview = document.getElementById('mapPreview')
-    if (mapPreview) mapPreview.style.display = 'none'
+    state.sharedMapImg = null
+    var locInfo = document.getElementById('locationInfo')
+    if (locInfo) locInfo.textContent = ''
     updateUI()
     window.scrollTo({ top: 0, behavior: 'auto' })
   } catch (e) {
@@ -478,25 +498,48 @@ async function addFiles(newFiles) {
     }
   }
 
-  // 自动提取GPS坐标：若尚未有共享坐标，从第一张有GPS的照片中提取
-  if (!state.sharedWgsLng || !state.sharedWgsLat) {
-    for (var i = 0; i < unique.length; i++) {
-      var key = unique[i].name + '_' + unique[i].size
-      var exif = state.exifData.get(key)
-      if (exif && exif.gps && exif.gps.lat && exif.gps.lng) {
-        state.sharedWgsLng = exif.gps.lng
-        state.sharedWgsLat = exif.gps.lat
-        state.sharedAddress = null
-        log('[自动提取坐标] 从 ' + unique[i].name + ' 提取 WGS84(' + exif.gps.lat.toFixed(6) + ',' + exif.gps.lng.toFixed(6) + ')', 'ok')
-        // 同时逆地理编码
-        reverseGeocodeWgs84(exif.gps.lat, exif.gps.lng)
-        break
-      }
-    }
-  }
+  // 自动选取定位源（与安卓端一致）：照片集中「第一张有 GPS 的照片」→ 都没有则取「设备当前位置」。
+  // 无论之前是否已有坐标，新增照片后都重新自动选取，确保定位源始终对应当前照片集。
+  autoPickLocationSource()
 
   updateUI()
   showToast('已添加 ' + unique.length + ' 张照片')
+}
+
+/**
+ * 自动选取定位源（对齐安卓端语义）：
+ *   ① 遍历当前照片集，取「第一张有 EXIF GPS 的照片」的坐标作为水印定位源；
+ *   ② 一张都没有 → 尝试浏览器定位（设备当前位置）；
+ *   ③ 都失败 → 保持无坐标，日志给出引导。
+ * 取到坐标后统一走 applyLocationSource 填充坐标框/地址/地图/水印图。
+ */
+async function autoPickLocationSource() {
+  var picked = null
+  for (var i = 0; i < state.files.length; i++) {
+    var f = state.files[i]
+    var exif = state.exifData.get(f.name + '_' + f.size)
+    if (exif && exif.gps && exif.gps.lat && exif.gps.lng) { picked = { file: f, gps: exif.gps }; break }
+  }
+  if (picked) {
+    log('[定位源] 自动选取首张带 GPS 照片: ' + picked.file.name +
+      ' → WGS84(' + picked.gps.lat.toFixed(6) + ',' + picked.gps.lng.toFixed(6) + ')', 'ok')
+    await applyLocationSource(picked.gps.lng, picked.gps.lat, '照片GPS', true)
+    return
+  }
+
+  log('[定位源] 照片集中无 GPS，尝试设备当前位置', 'warn')
+  try {
+    var pos = await new Promise(function(resolve, reject) {
+      if (!navigator.geolocation) { reject(new Error('浏览器不支持定位')); return }
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: true, timeout: 10000, maximumAge: 60000
+      })
+    })
+    log('[定位源] 设备当前位置 WGS84(' + pos.coords.latitude.toFixed(6) + ',' + pos.coords.longitude.toFixed(6) + ')', 'ok')
+    await applyLocationSource(pos.coords.longitude, pos.coords.latitude, '设备当前位置', true)
+  } catch (e) {
+    log('[定位源] 设备定位也失败（' + e.message + '）：请手动定位或点「⌖ 定位到当前位置」', 'warn')
+  }
 }
 
 // ===== WGS84逆地理编码（先转GCJ02再请求高德）=====
@@ -808,8 +851,6 @@ async function selectPhotoForInfo(idx) {
   var file = state.files[idx]
   var key = file.name + '_' + file.size
   var exifResult = state.exifData.get(key)
-  var gps = exifResult && exifResult.gps ? exifResult.gps : null
-  var amapKey = AMAP_WEB_KEY
 
   // 标记选中（仅切换选中态，不重建网格，避免缩略图闪烁）
   state.selectedIdx = idx
@@ -817,94 +858,20 @@ async function selectPhotoForInfo(idx) {
 
   log('[加载照片信息] 选择: ' + file.name, 'ok')
 
-  if (!gps) {
-    // 尝试浏览器定位
-    log('[加载照片信息] 照片无EXIF GPS，尝试浏览器定位...', 'warn')
-    try {
-      var geoPos = await new Promise(function(resolve, reject) {
-        if (!navigator.geolocation) { reject(new Error('浏览器不支持定位')); return }
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true, timeout: 10000, maximumAge: 60000
-        })
-      })
-      var wgsLng = geoPos.coords.longitude
-      var wgsLat = geoPos.coords.latitude
-      var gcj = CoordTransform.wgs84ToGcj02(wgsLng, wgsLat)
-      state.sharedWgsLng = wgsLng
-      state.sharedWgsLat = wgsLat
-      state.sharedGcjLng = gcj.lng
-      state.sharedGcjLat = gcj.lat
-      log('[加载照片信息] 浏览器定位 GCJ02(' + gcj.lng.toFixed(6) + ',' + gcj.lat.toFixed(6) + ')', 'ok')
-    } catch (e) {
-      state.sharedWgsLng = state.sharedWgsLat = state.sharedGcjLng = state.sharedGcjLat = null
-      log('[加载照片信息] 浏览器定位也失败: ' + e.message, 'err')
-      showToast('无GPS信息，请选择有GPS的照片')
-      state.selectMode = false
-      updateUI()
-      return
-    }
+  var gps = exifResult && exifResult.gps ? exifResult.gps : null
+  if (gps && gps.lat && gps.lng) {
+    // 手动选了带 GPS 的照片：以它作为定位源，统一走 applyLocationSource
+    await applyLocationSource(gps.lng, gps.lat, '照片「' + file.name + '」', false)
   } else {
-    state.sharedWgsLng = gps.lng
-    state.sharedWgsLat = gps.lat
-    var gcj = CoordTransform.wgs84ToGcj02(gps.lng, gps.lat)
-    state.sharedGcjLng = gcj.lng
-    state.sharedGcjLat = gcj.lat
-    log('[加载照片信息] EXIF GPS → GCJ02(' + gcj.lng.toFixed(6) + ',' + gcj.lat.toFixed(6) + ')', 'ok')
+    // 手动选的照片无 GPS：沿用自动选取流程（首张有 GPS → 设备当前位置）
+    log('[加载照片信息] 该照片无 GPS，改用自动定位源', 'warn')
+    await autoPickLocationSource()
   }
 
-  // 填充GCJ坐标输入框
-  var coordStr = state.sharedGcjLng.toFixed(6) + 'E, ' + state.sharedGcjLat.toFixed(6) + 'N'
-  document.getElementById('coordsText').value = coordStr
-
-  // 逆地理编码获取地址
-  if (amapKey && state.sharedGcjLng && state.sharedGcjLat) {
-    log('[加载照片信息] 正在逆地理编码...')
-    try {
-      var address = await reverseGeocode(state.sharedGcjLng, state.sharedGcjLat, amapKey)
-      state.sharedAddress = address
-      document.getElementById('addressText').value = address
-      log('[加载照片信息] 地址: ' + address, 'ok')
-    } catch (e) {
-      log('[加载照片信息] 逆地理编码失败: ' + e.message, 'warn')
-    }
+  // 自动填充拍摄日期（仅从被选照片取，不覆盖手动填写值）
+  if (!document.getElementById('dateText').value.trim() && exifResult && exifResult.date) {
+    document.getElementById('dateText').value = formatExifDate(exifResult.date)
   }
-
-  // 自动填充拍摄日期
-  if (!document.getElementById('dateText').value.trim()) {
-    var autoDate = exifResult && exifResult.date
-      ? formatExifDate(exifResult.date)
-      : formatDate(new Date(file.lastModified))
-    document.getElementById('dateText').value = autoDate
-  }
-
-  // 加载静态地图
-  state.sharedMapImg = null
-  if (document.getElementById('showMap').checked && amapKey && state.sharedGcjLng && state.sharedGcjLat) {
-    log('[加载照片信息] 正在加载静态地图...')
-    try {
-      var cacheKey = state.sharedGcjLng.toFixed(4) + ',' + state.sharedGcjLat.toFixed(4)
-      if (state.mapCache.has(cacheKey)) {
-        state.sharedMapImg = state.mapCache.get(cacheKey)
-        log('[加载照片信息] 地图: 使用缓存', 'ok')
-        if (typeof WMEvent === 'function') WMEvent('map:loaded', { fromCache: true, w: state.sharedMapImg.naturalWidth, h: state.sharedMapImg.naturalHeight })
-      } else {
-        state.sharedMapImg = await Watermark.loadMapImage(state.sharedGcjLng, state.sharedGcjLat, amapKey, 350, parseInt(document.getElementById('mapZoom').value) || 15)
-        if (state.sharedMapImg) {
-          state.mapCache.set(cacheKey, state.sharedMapImg)
-          log('[加载照片信息] 地图: 加载成功 ' + state.sharedMapImg.naturalWidth + 'x' + state.sharedMapImg.naturalHeight, 'ok')
-          if (typeof WMEvent === 'function') WMEvent('map:loaded', { fromCache: false, w: state.sharedMapImg.naturalWidth, h: state.sharedMapImg.naturalHeight })
-        } else {
-          log('[加载照片信息] 地图: 加载失败', 'warn')
-          if (typeof WMEvent === 'function') WMEvent('map:failed', { fromCache: false })
-        }
-      }
-    } catch (e) {
-      log('[加载照片信息] 地图加载失败: ' + e.message, 'warn')
-    }
-  }
-
-  // 更新地图预览
-  updateMapPreview()
 
   // 退出选择模式（不重建网格，照片保持静止）
   state.selectMode = false
@@ -914,28 +881,182 @@ async function selectPhotoForInfo(idx) {
   showToast('照片信息已加载，请确认水印配置')
 }
 
-// ===== 更新地图预览 =====
-function updateMapPreview() {
-  var previewDiv = document.getElementById('mapPreview')
-  var previewImg = document.getElementById('mapPreviewImg')
-  if (!previewDiv || !previewImg) return
+/**
+ * 应用定位源并加载当前视野的水印地图图（统一入口）。
+ * @param {boolean} moveMap 是否把交互地图移动到该坐标（自动选取为 true，地图拖动回调为 false）
+ */
+async function applyLocationSource(wgsLng, wgsLat, label, moveMap) {
+  state.sharedWgsLng = wgsLng
+  state.sharedWgsLat = wgsLat
+  var gcj = CoordTransform.wgs84ToGcj02(wgsLng, wgsLat)
+  state.sharedGcjLng = gcj.lng
+  state.sharedGcjLat = gcj.lat
+  state.sharedAddress = null
+  document.getElementById('coordsText').value = gcj.lng.toFixed(6) + 'E, ' + gcj.lat.toFixed(6) + 'N'
+  log('[定位源] ' + label + ' → GCJ02(' + gcj.lng.toFixed(6) + ',' + gcj.lat.toFixed(6) + ')', 'ok')
 
-  if (state.sharedMapImg) {
-    // 地图图像为 CORS 干净（crossOrigin='anonymous' 加载），可直接显示/绘入 canvas
-    previewImg.src = state.sharedMapImg.src || state.sharedMapImg._apiUrl
-    previewDiv.style.display = ''
-  } else {
-    previewDiv.style.display = 'none'
+  if (AMAP_WEB_KEY) {
+    try {
+      var addr = await reverseGeocode(gcj.lng, gcj.lat, AMAP_WEB_KEY)
+      state.sharedAddress = addr
+      document.getElementById('addressText').value = addr || ''
+      log('[定位源] 地址: ' + addr, 'ok')
+    } catch (e) { log('[定位源] 逆地理编码失败: ' + e.message, 'warn') }
   }
+
+  if (moveMap) syncMapToSource(true)
+  updateUI()
 }
 
 
+// ================================================================
+// 交互地图（Leaflet + 高德瓦片）—— 与安卓端实时 MapView 行为一致
+//   · 瓦片用高德 GCJ02 瓦片（webrd0{1-4}.is.autonavi.com），无需 JS API Key；
+//   · Leaflet 以 GCJ02 经纬度定位（瓦片本身已含偏移），故 setView 直接用 sharedGcj；
+//   · 拖动/缩放后取「地图视野中心」反算 WGS84 → 更新定位源/地址/坐标框，并重新
+//     截取当前视野的水印地图图（高德静态图 API，CORS 干净可导出）。
+// ================================================================
+
+/** 初始化交互地图（页面加载时调用一次） */
+function initInteractiveMap() {
+  if (state.mapReady) return
+  var box = document.getElementById('mapContainer')
+  if (!box || typeof L === 'undefined') {
+    log('[地图] Leaflet 未就绪，交互地图不可用', 'warn')
+    return
+  }
+  try {
+    var initialZoom = state._savedMapZoom && state._savedMapZoom >= 3 && state._savedMapZoom <= 18
+      ? state._savedMapZoom : 15
+    var map = L.map(box, {
+      center: [28.0037, 120.6985],   // 默认温州（定位源就绪后会被覆盖）
+      zoom: initialZoom,
+      zoomControl: true,
+      attributionControl: false,
+      preferCanvas: false
+    })
+    // 高德矢量瓦片（GCJ02，CORS 干净）
+    L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+      subdomains: ['1', '2', '3', '4'],
+      maxZoom: 18, minZoom: 3,
+      tileSize: 256
+    }).addTo(map)
+
+    // 定位源标记（十字光标旁的小圆点，与安卓端中央红色光标呼应）
+    state.mapMarker = L.marker([28.0037, 120.6985], {
+      icon: L.divIcon({
+        className: 'wm-src-marker',
+        html: '<div style="width:12px;height:12px;background:#10b981;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>',
+        iconSize: [12, 12], iconAnchor: [6, 6]
+      })
+    }).addTo(map)
+
+    // 中心十字光标（DOM 覆盖层）
+    var cross = document.createElement('div')
+    cross.className = 'wm-crosshair'
+    box.appendChild(cross)
+
+    // 拖动/缩放结束 → 防抖同步定位源（地址 + 水印图）
+    var onViewChanged = function() {
+      if (state._mapProgrammatic) { state._mapProgrammatic = false; return }
+      clearTimeout(state.mapSyncTimer)
+      state.mapSyncTimer = setTimeout(syncMapViewToSource, 700)
+    }
+    map.on('moveend', onViewChanged)
+    map.on('zoomend', onViewChanged)
+
+    state.map = map
+    state.mapReady = true
+    log('[地图] 交互地图已初始化（高德瓦片，可拖动缩放）', 'ok')
+
+    // 若已有定位源，立即移动到该点
+    if (state.sharedGcjLng && state.sharedGcjLat) syncMapToSource(false)
+  } catch (e) {
+    log('[地图] 初始化失败: ' + e.message, 'err')
+  }
+}
+
+/** 把交互地图移动到当前定位源（GCJ02），并重新生成水印地图图 */
+function syncMapToSource(fitZoom) {
+  if (!state.mapReady || !state.map) return
+  if (!state.sharedGcjLng || !state.sharedGcjLat) return
+  var target = [state.sharedGcjLat, state.sharedGcjLng]
+  state._mapProgrammatic = true
+  if (fitZoom) {
+    state.map.setView(target, state.map.getZoom(), { animate: false })
+  } else {
+    state.map.setView(target, state.map.getZoom(), { animate: false })
+  }
+  if (state.mapMarker) state.mapMarker.setLatLng(target)
+  // 程序化 setView 会触发 moveend/zoomend，上面的防抖由 _mapProgrammatic 吞掉；
+  // 这里主动刷新一次水印地图图
+  refreshWatermarkMapImage()
+}
+
+/** 交互地图视野变化后：以中心点为定位源，反算 WGS84，同步坐标框/地址/水印图 */
+async function syncMapViewToSource() {
+  if (!state.mapReady || !state.map) return
+  var c = state.map.getCenter()
+  var gcjLng = c.lng, gcjLat = c.lat
+  var wgs = CoordTransform.gcj02ToWgs84(gcjLng, gcjLat)
+  state.sharedGcjLng = gcjLng
+  state.sharedGcjLat = gcjLat
+  state.sharedWgsLng = wgs.lng
+  state.sharedWgsLat = wgs.lat
+  document.getElementById('coordsText').value = gcjLng.toFixed(6) + 'E, ' + gcjLat.toFixed(6) + 'N'
+  log('[地图] 视野中心变更 → GCJ02(' + gcjLng.toFixed(6) + ',' + gcjLat.toFixed(6) + ')', 'info')
+
+  // 地址防抖同步（与安卓端 scheduleAddressSync 一致）
+  if (AMAP_WEB_KEY) {
+    try {
+      var addr = await reverseGeocode(gcjLng, gcjLat, AMAP_WEB_KEY)
+      state.sharedAddress = addr
+      document.getElementById('addressText').value = addr || ''
+      log('[地图] 逆地理: ' + addr, 'ok')
+    } catch (e) { log('[地图] 逆地理失败: ' + e.message, 'warn') }
+  }
+  refreshWatermarkMapImage()
+}
+
+/** 用当前交互地图的「中心 + 缩放」向高德静态图 API 取一张 CORS 干净的图，作为水印嵌入图 */
+async function refreshWatermarkMapImage() {
+  if (!document.getElementById('showMap') || !document.getElementById('showMap').checked) return
+  if (!AMAP_WEB_KEY || !state.sharedGcjLng || !state.sharedGcjLat) return
+  var zoom = state.mapReady && state.map ? state.map.getZoom() : (state._savedMapZoom || 15)
+  var cacheKey = state.sharedGcjLng.toFixed(4) + ',' + state.sharedGcjLat.toFixed(4) + '@' + zoom
+  if (state.mapCache.has(cacheKey)) {
+    state.sharedMapImg = state.mapCache.get(cacheKey)
+    log('[地图] 水印取图: 使用缓存 (zoom=' + zoom + ')', 'ok')
+    return
+  }
+  try {
+    var img = await Watermark.loadMapImage(state.sharedGcjLng, state.sharedGcjLat, AMAP_WEB_KEY, 350, zoom)
+    if (img) {
+      state.sharedMapImg = img
+      state.mapCache.set(cacheKey, img)
+      log('[地图] 水印取图成功: 当前视野 GCJ02(' + state.sharedGcjLng.toFixed(6) + ',' + state.sharedGcjLat.toFixed(6) + ') zoom=' + zoom, 'ok')
+    } else {
+      log('[地图] 水印取图失败', 'warn')
+    }
+  } catch (e) { log('[地图] 水印取图失败: ' + e.message, 'warn') }
+}
+
+/** 「回到定位源」：把地图移回当前定位源坐标 */
+function resetMapToSource() {
+  if (!state.mapReady || !state.map) { showToast('地图尚未就绪'); return }
+  if (!state.sharedGcjLng || !state.sharedGcjLat) { showToast('尚无定位源'); return }
+  syncMapToSource(true)
+  showToast('已回到定位源')
+}
+
+/** 手动定位到当前位置：取设备位置 → 设为定位源（统一入口） */
 async function getCurrentLocation() {
   var info = document.getElementById('locationInfo')
-  info.textContent = '⏳ 获取中...'
+  if (info) info.textContent = '⏳ 获取中...'
 
   try {
     var pos = await new Promise(function(resolve, reject) {
+      if (!navigator.geolocation) { reject(new Error('浏览器不支持定位')); return }
       navigator.geolocation.getCurrentPosition(resolve, reject, {
         enableHighAccuracy: true, timeout: 15000, maximumAge: 0
       })
@@ -943,32 +1064,15 @@ async function getCurrentLocation() {
 
     var wgsLng = pos.coords.longitude
     var wgsLat = pos.coords.latitude
-    var gcj = CoordTransform.wgs84ToGcj02(wgsLng, wgsLat)
+    state.currentLocation = { wgsLng: wgsLng, wgsLat: wgsLat }
 
-    state.currentLocation = {
-      wgsLng: wgsLng, wgsLat: wgsLat,
-      lng: gcj.lng, lat: gcj.lat,
-      address: ''
-    }
-
-    info.innerHTML = '✅ GCJ02: ' + gcj.lng.toFixed(6) + ', ' + gcj.lat.toFixed(6) + '<br>WGS84: ' + wgsLng.toFixed(6) + ', ' + wgsLat.toFixed(6)
-
-    var amapKey = AMAP_WEB_KEY
-    if (amapKey) {
-      try {
-        var addr = await reverseGeocode(gcj.lng, gcj.lat, amapKey)
-        state.currentLocation.address = addr
-        info.innerHTML += '<br>📍 ' + addr
-        document.getElementById('addressText').value = addr
-      } catch (e) {
-        log('[定位] 逆地理编码失败: ' + e.message, 'warn')
-      }
-    }
-
+    await applyLocationSource(wgsLng, wgsLat, '设备当前位置', true)
+    if (info) info.innerHTML = '✅ 已用设备当前位置: ' + (state.sharedAddress || '') +
+      '<br>GCJ02: ' + state.sharedGcjLng.toFixed(6) + ', ' + state.sharedGcjLat.toFixed(6)
     showToast('定位成功')
-    log('[定位] 成功 GCJ02(' + gcj.lng.toFixed(6) + ',' + gcj.lat.toFixed(6) + ')', 'ok')
+    log('[定位] 成功 → GCJ02(' + state.sharedGcjLng.toFixed(6) + ',' + state.sharedGcjLat.toFixed(6) + ')', 'ok')
   } catch (e) {
-    info.innerHTML = '❌ 定位失败: ' + e.message
+    if (info) info.innerHTML = '❌ 定位失败: ' + e.message
     showToast('定位失败，请检查浏览器定位权限')
     log('[定位] 失败: ' + e.message, 'err')
   }
@@ -1118,8 +1222,7 @@ async function startBatchProcess() {
         showDate: config.showDate,
         showMap: config.showMap,
         mapImg: mapImg,
-        orientation: orientation,
-        outputQuality: config.outputQuality
+        orientation: orientation
       }
 
       // ===== 分块方案优先（低内存），传统Canvas方案降级 =====
@@ -1470,9 +1573,10 @@ function clearAll() {
   state.selectMode = false
   state.selectedIdx = -1
 
-  // 清除地图预览
-  var mapPreview = document.getElementById('mapPreview')
-  if (mapPreview) mapPreview.style.display = 'none'
+  // 清除水印地图图（交互地图保留，下次添加照片后自动取定位源）
+  state.sharedMapImg = null
+  var locInfo = document.getElementById('locationInfo')
+  if (locInfo) locInfo.textContent = ''
 
   document.getElementById('progressArea').style.display = 'none'
 
@@ -1484,6 +1588,7 @@ async function saveToAlbum() {
   if (state.processed.size === 0) return
 
   var albumBtn = document.getElementById('albumBtn')
+  var btnLabel = '保存到相册'
   albumBtn.disabled = true
   albumBtn.textContent = '保存中...'
 
@@ -1497,50 +1602,83 @@ async function saveToAlbum() {
       showToast('存在 ' + invalidKeys.length + ' 张无效照片，请重新添加水印')
       log('[相册] 发现 ' + invalidKeys.length + ' 张无效照片，已阻止保存', 'err')
       albumBtn.disabled = false
-      albumBtn.textContent = '保存到相册'
+      albumBtn.textContent = btnLabel
       return
     }
 
-    // 优先使用 Web Share API（iOS Safari 原生分享表单，可保存到相册）
-    if (navigator.share && navigator.canShare) {
+    // 手机端：优先 Web Share API（此前正常，保留原样）
+    if (canShareToPhotos()) {
       var files = []
       state.processed.forEach(function(obj, key) {
         if (!obj || !obj.blob) return
-        var fileName = outputFileName(obj.name)
-        files.push(new File([obj.blob], fileName, { type: 'image/jpeg' }))
+        files.push(new File([obj.blob], outputFileName(obj.name), { type: 'image/jpeg' }))
       })
-
       var shareData = { files: files }
       if (navigator.canShare(shareData)) {
         await navigator.share(shareData)
         log('[相册] 已通过系统分享保存。注意：网页版无法自动建"水印相机"相册，请在手机照片App中手动新建并移入', 'ok')
         showToast('已保存到照片')
         albumBtn.disabled = false
-        albumBtn.textContent = '保存到相册'
+        albumBtn.textContent = btnLabel
         return
       }
     }
 
-    // 降级方案：逐张下载（间隔500ms防止浏览器拦截）
-    log('[相册] 浏览器不支持直接保存到相册，将逐张下载', 'warn')
+    // PC 端：弹出目录选择对话框，把每张照片直接写入所选目录（不是 ZIP）
+    if (typeof window.showDirectoryPicker === 'function') {
+      var dirHandle
+      try {
+        dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' })
+      } catch (e) {
+        if (e && e.name === 'AbortError') {
+          log('[相册] 用户取消目录选择', 'warn')
+        } else {
+          log('[相册] 目录选择失败: ' + e.message, 'err')
+          showToast('目录选择失败: ' + e.message)
+        }
+        albumBtn.disabled = false
+        albumBtn.textContent = btnLabel
+        return
+      }
+      var saved = 0
+      for (var entry of state.processed.entries()) {
+        var key = entry[0], obj = entry[1]
+        if (!obj || !obj.blob) continue
+        var fileName = outputFileName(obj.name)
+        try {
+          var fileHandle = await dirHandle.getFileHandle(fileName, { create: true })
+          var writable = await fileHandle.createWritable()
+          await writable.write(obj.blob)
+          await writable.close()
+          saved++
+        } catch (we) {
+          log('[相册] 写入 ' + fileName + ' 失败: ' + we.message, 'err')
+        }
+      }
+      log('[相册] 已保存 ' + saved + ' 张到所选目录「' + dirHandle.name + '」', 'ok')
+      showToast('已保存 ' + saved + ' 张到「' + dirHandle.name + '」')
+      albumBtn.disabled = false
+      albumBtn.textContent = btnLabel
+      return
+    }
+
+    // 兜底：不支持目录选择的浏览器 → 逐张下载（间隔防止拦截）
+    log('[相册] 浏览器不支持目录选择，改为逐张下载到默认下载目录', 'warn')
     var entries = []
     state.processed.forEach(function(obj, key) {
-      if (!obj || !obj.blobUrl) return
-      entries.push({ blobUrl: obj.blobUrl, fileName: outputFileName(obj.name) })
+      if (!obj || !obj.blob) return
+      entries.push({ blobUrl: obj.blobUrl || URL.createObjectURL(obj.blob), fileName: outputFileName(obj.name) })
     })
     for (var i = 0; i < entries.length; i++) {
-      var entry = entries[i]
       var a = document.createElement('a')
-      a.href = entry.blobUrl
-      a.download = entry.fileName
+      a.href = entries[i].blobUrl
+      a.download = entries[i].fileName
       document.body.appendChild(a)
       a.click()
       document.body.removeChild(a)
-      if (i < entries.length - 1) {
-        await new Promise(function(r) { setTimeout(r, 500) })
-      }
+      if (i < entries.length - 1) await new Promise(function(r) { setTimeout(r, 400) })
     }
-    log('[相册] 已下载 ' + entries.length + ' 张到下载目录。注意：网页版无法自动建"水印相机"相册，请手动整理', 'ok')
+    log('[相册] 已下载 ' + entries.length + ' 张到下载目录', 'ok')
     showToast('已下载 ' + entries.length + ' 张到下载目录')
   } catch (e) {
     if (e.name !== 'AbortError') {
@@ -1550,7 +1688,7 @@ async function saveToAlbum() {
   }
 
   albumBtn.disabled = false
-  albumBtn.textContent = '保存到相册'
+  albumBtn.textContent = btnLabel
 }
 
 // ===== 导出调试信息（结构化全记录）=====
@@ -1709,10 +1847,9 @@ function getConfig() {
     showRemark: document.getElementById('showRemark').checked,
     showDate: document.getElementById('showDate').checked,
     showMap: document.getElementById('showMap').checked,
-    mapZoom: parseInt(document.getElementById('mapZoom').value) || 15,
+    mapZoom: state.mapReady && state.map ? state.map.getZoom() : 15,
     coordsText: document.getElementById('coordsText').value.trim(),
     dateText: document.getElementById('dateText').value.trim(),
-    outputQuality: OUTPUT_QUALITY,
   }
 }
 
@@ -1734,41 +1871,10 @@ function loadSavedConfig() {
     if (saved.showRemark !== undefined) document.getElementById('showRemark').checked = saved.showRemark
     if (saved.showDate !== undefined) document.getElementById('showDate').checked = saved.showDate
     if (saved.showMap !== undefined) document.getElementById('showMap').checked = saved.showMap
-    if (saved.mapZoom !== undefined) {
-      document.getElementById('mapZoom').value = saved.mapZoom
-      var zoomValueEl = document.getElementById('mapZoomValue')
-      if (zoomValueEl) zoomValueEl.textContent = saved.mapZoom
-    }
+    if (saved.mapZoom !== undefined) state._savedMapZoom = saved.mapZoom
     // coordsText 不恢复
     // dateText 不恢复
-    if (saved.outputQuality) {
-      OUTPUT_QUALITY = saved.outputQuality
-      var seg = document.getElementById('qualitySeg')
-      if (seg) {
-        var opts = seg.querySelectorAll('.q-opt')
-        for (var i = 0; i < opts.length; i++) {
-          var qv = parseFloat(opts[i].getAttribute('data-q'))
-          if (qv === saved.outputQuality) opts[i].classList.add('active')
-          else opts[i].classList.remove('active')
-        }
-      }
-    }
   } catch (e) {}
-}
-
-// ===== 输出质量（JPEG 质量 0-1）：仅影响文件大小/色彩精度，不改变分辨率 =====
-var OUTPUT_QUALITY = 0.95
-function setQuality(btn) {
-  var q = parseFloat(btn.getAttribute('data-q'))
-  if (isNaN(q) || q <= 0 || q > 1) q = 0.95
-  OUTPUT_QUALITY = q
-  var seg = document.getElementById('qualitySeg')
-  if (seg) {
-    var opts = seg.querySelectorAll('.q-opt')
-    for (var i = 0; i < opts.length; i++) opts[i].classList.remove('active')
-    btn.classList.add('active')
-  }
-  saveConfig()
 }
 
 // 检测某张照片是否被设备编码限制强制降分辨率，仅首次提示一次
@@ -1941,35 +2047,11 @@ function showToast(msg) {  var toast = document.getElementById('toast')
 document.querySelectorAll('#projectName,#addressText,#remarkText,#coordsText,#dateText').forEach(function(el) {
   el.addEventListener('input', saveConfig)
 })
-// zoom滑动条：拖动中只更新数值，松开后才重新加载地图
-document.getElementById('mapZoom').addEventListener('input', function() {
-  document.getElementById('mapZoomValue').textContent = this.value
+// showMap 开关：切换时刷新水印取图（地图显示/隐藏由水印渲染时读取 checkbox 决定）
+document.getElementById('showMap').addEventListener('change', function() {
   saveConfig()
+  if (this.checked) refreshWatermarkMapImage()
 })
-document.getElementById('mapZoom').addEventListener('change', function() {
-  reloadMapOnZoomChange()
-})
-
-async function reloadMapOnZoomChange() {
-  var amapKey = AMAP_WEB_KEY
-  if (!document.getElementById('showMap').checked || !amapKey || !state.sharedGcjLng || !state.sharedGcjLat) return
-
-  var zoom = parseInt(document.getElementById('mapZoom').value) || 15
-  log('[地图] 缩放级别变更 → 重新加载地图 (zoom=' + zoom + ')')
-
-  try {
-    state.sharedMapImg = await Watermark.loadMapImage(state.sharedGcjLng, state.sharedGcjLat, amapKey, 350, zoom)
-    if (state.sharedMapImg) {
-      log('[地图] 重新加载成功', 'ok')
-    } else {
-      log('[地图] 重新加载失败', 'warn')
-    }
-  } catch (e) {
-    log('[地图] 重新加载失败: ' + e.message, 'warn')
-  }
-
-  updateMapPreview()
-}
 document.querySelectorAll('input[type="checkbox"]').forEach(function(el) {
   el.addEventListener('change', saveConfig)
 })

@@ -147,10 +147,30 @@ const Watermark = (() => {
    * canvas → Blob（Promise 包装 toBlob）
    */
   function canvasToBlob(canvas, type, quality) {
+    // 质量自动阶梯：运行时读取 chunked 模块暴露的阶梯（高质量优先，输出无效逐级下调）。
+    // 未加载 chunked 时回退到传入的 quality（兼容旧调用）。
+    var ladder = (typeof window !== 'undefined' && window.WM_QUALITY_LADDER) || [quality || 0.95]
     return new Promise(function(resolve) {
-      canvas.toBlob(function(blob) {
-        resolve(blob)
-      }, type, quality)
+      var idx = 0
+      function attempt() {
+        if (idx >= ladder.length) { resolve(null); return }
+        var q = ladder[idx]
+        try {
+          canvas.toBlob(function(blob) {
+            if (blob && blob.size >= 100) {
+              if (idx > 0) console.warn('[canvasToBlob] 质量 ' + ladder[0] + ' 输出无效，已自动降级至 ' + q)
+              resolve(blob)
+            } else {
+              idx++
+              attempt()
+            }
+          }, type, q)
+        } catch (e) {
+          idx++
+          attempt()
+        }
+      }
+      attempt()
     })
   }
 

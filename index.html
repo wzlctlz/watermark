@@ -7,12 +7,15 @@
 
   <!-- 书签/桌面图标：SVG 矢量优先，多尺寸 PNG 兜底 -->
   <!-- 每个图标 URL 带 ?v=版本号 作为缓存键：版本推进即 URL 变化，浏览器重新下载，书签在下次访问时拉取新版 -->
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=v20260818-2252">
-  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=v20260818-2252">
-  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=v20260818-2252">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=v20260818-2252">
-  <link rel="manifest" href="manifest.webmanifest?v=v20260818-2252">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=v20261216-2320">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=v20261216-2320">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=v20261216-2320">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=v20261216-2320">
+  <link rel="manifest" href="manifest.webmanifest?v=v20261216-2320">
   <meta name="theme-color" content="#f1f5f9">
+
+  <!-- Leaflet 交互地图（本地化，避免 CDN 不稳定）：高德瓦片可拖拽/缩放，与安卓端实时地图一致 -->
+  <link rel="stylesheet" href="lib/leaflet/leaflet.css">
 
   <!-- Tailwind CSS（主流开源UI框架，免构建） -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -255,12 +258,19 @@
     .switch input:checked + .slider:before { transform: translateX(18px); }
 
     /* ===== 缩放滑块 ===== */
-    .zoom-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
-    .zoom-row input[type=range] { flex: 1; height: 6px; -webkit-appearance: none; appearance: none; background: var(--border); border-radius: 3px; outline: none; }
-    .zoom-row input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--primary); cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
-    .zoom-row input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: none; border-radius: 50%; background: var(--primary); cursor: pointer; }
-    .zoom-value { font-size: 13px; font-weight: 700; color: var(--text); min-width: 22px; text-align: center; }
-    .zoom-range { font-size: 11px; color: var(--text2); }
+    /* ===== 交互地图（Leaflet + 高德瓦片，可拖拽缩放） ===== */
+    .wm-leaflet { width: 100%; height: 260px; background: #e8f0fe; z-index: 0; touch-action: pan-x pan-y; }
+    .wm-leaflet .leaflet-tile-pane { filter: saturate(1.02); }
+    /* 中心十字光标：指示水印取图中心（与安卓端中央红色光标一致） */
+    .wm-crosshair {
+      position: absolute; left: 50%; top: 50%; width: 22px; height: 22px;
+      transform: translate(-50%, -50%); pointer-events: none; z-index: 500;
+    }
+    .wm-crosshair::before, .wm-crosshair::after {
+      content: ''; position: absolute; background: #ef4444; box-shadow: 0 0 2px rgba(255,255,255,.9);
+    }
+    .wm-crosshair::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%); }
+    .wm-crosshair::after { top: 50%; left: 0; height: 2px; width: 100%; transform: translateY(-50%); }
 
     /* ===== 玻璃拟态卡片 ===== */
     .glass-card {
@@ -278,20 +288,6 @@
       -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
     }
     html.dark .glass-card::before { background: linear-gradient(135deg, rgba(255,255,255,.12), rgba(255,255,255,0)); }
-
-    /* 输出质量分段选择 */
-    .quality-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-    .quality-seg .q-opt {
-      padding: 9px 0; font-size: 13px; font-weight: 600; text-align: center;
-      border-radius: 10px; cursor: pointer; transition: all .2s ease;
-      border: 1px solid #cbd5e1; background: #f1f5f9; color: #475569;
-    }
-    .dark .quality-seg .q-opt { border-color: #475569; background: #1e293b; color: #cbd5e1; }
-    .quality-seg .q-opt:hover { border-color: #10b981; }
-    .quality-seg .q-opt.active {
-      background: linear-gradient(135deg, #10b981, #14b8a6); color: #fff; border-color: transparent;
-      box-shadow: 0 4px 12px rgba(16,185,129,.3);
-    }
 
     /* 渐变按钮 */
     .btn-gradient {
@@ -316,6 +312,62 @@
     .photo-item { animation: fadeIn .25s ease; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 3px; }
+
+    /* ===== 手机紧凑布局：尽量单屏显示所有控件，减少滚动（对齐安卓端） ===== */
+    @media (max-width: 640px) {
+      /* 顶栏变矮 */
+      header > div.h-14 { height: 44px !important; }
+      header h1 { font-size: 15px !important; }
+      header button { padding: 4px 8px !important; }
+
+      /* 主容器：收紧外边距与区块间距 */
+      main.py-6 { padding-top: 6px !important; padding-bottom: 6px !important; }
+      main.space-y-5 > * + * { margin-top: 8px !important; }
+
+      /* 卡片内边距 & 标题行 */
+      .glass-card { border-radius: 14px !important; }
+      .glass-card > div.p-5 { padding: 8px 10px !important; }
+      .glass-card > div.px-5 { padding: 6px 10px !important; }
+      .glass-card h2 { font-size: 13px !important; }
+
+      /* 统计徽章：更紧凑 */
+      .stat-row { margin-bottom: 6px !important; gap: 4px !important; }
+      .stat-chip { padding: 3px 5px !important; gap: 3px !important; }
+
+      /* 照片格：更小，单排更多 */
+      .photo-grid { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)) !important; gap: 7px !important; }
+      .photo-item, .add-cell { border-radius: 12px !important; }
+      .add-cell { min-height: 72px !important; }
+      .add-cell .plus { width: 30px !important; height: 30px !important; }
+      .add-cell .plus::before { height: 20px !important; }
+      .add-cell .plus::after { width: 20px !important; }
+
+      /* 水印配置：手机也用两列（6 项变 3 行，最大程度省高） */
+      #configBody > div.grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 6px 10px !important; }
+      #configBody .mb-1\.5 { margin-bottom: 2px !important; }
+      #configBody input[type=text] { padding: 4px 8px !important; font-size: 12px !important; border-radius: 8px !important; line-height: 1.4 !important; }
+      #configBody .sm\:col-span-2 { grid-column: span 2 / span 2 !important; }
+      #configBody .switch { width: 32px !important; height: 18px !important; }
+      #configBody .switch .slider:before { height: 12px !important; width: 12px !important; }
+      #configBody .switch input:checked + .slider:before { transform: translateX(14px) !important; }
+      /* 配置区标题行的操作按钮收紧 */
+      #configBody button, .glass-card > div.px-5 button { padding: 3px 8px !important; font-size: 11px !important; }
+
+      /* 地图：压缩高度，仍是交互地图 */
+      .wm-leaflet { height: 118px !important; }
+      #locationInfo { display: none !important; }
+      #configBody .mt-2 { margin-top: 4px !important; }
+      #configBody .mt-2 button { padding: 4px 8px !important; font-size: 11px !important; }
+
+      /* 操作按钮 */
+      #configBody .mt-5 { margin-top: 6px !important; }
+      .btn-gradient, .btn-ghost { border-radius: 10px !important; }
+      #configBody .mt-5 button { padding: 6px !important; }
+      section.grid button { padding-top: 8px !important; padding-bottom: 8px !important; border-radius: 10px !important; }
+
+      /* 日志头 */
+      #logCard > div.px-5 { padding: 5px 10px !important; }
+    }
   </style>
 </head>
 <body>
@@ -392,8 +444,8 @@
         <span class="flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500 text-white text-sm font-bold">2</span>
         <h2 class="text-[15px] font-semibold text-slate-800 dark:text-slate-100">水印配置</h2>
         <div class="ml-auto flex items-center gap-2">
-          <button onclick="event.stopPropagation();loadPhotoInfo()" title="从列表中选择一张照片，加载其GPS信息"
-            class="px-3 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20 text-xs font-medium transition active:scale-95">加载照片信息</button>
+          <button onclick="event.stopPropagation();loadPhotoInfo()" title="手动指定某张照片为定位源（默认自动取首张带GPS照片，或拖动地图选择）"
+            class="px-3 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20 text-xs font-medium transition active:scale-95">选定位源照片</button>
           <button id="configToggle" onclick="toggleConfig()"
             class="px-2 py-1.5 rounded-lg text-xs text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 transition">收起 ▲</button>
         </div>
@@ -442,31 +494,22 @@
           </div>
           <div class="sm:col-span-2">
             <div class="flex items-center justify-between mb-1.5">
-              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">静态地图</span>
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">地图（可拖动缩放，水印取当前视野）</span>
               <label class="switch"><input type="checkbox" id="showMap" checked><span class="slider"></span></label>
             </div>
-            <div class="zoom-row">
-              <span class="zoom-range">3</span>
-              <input type="range" id="mapZoom" min="3" max="18" value="15" step="1">
-              <span class="zoom-range">18</span>
-              <span class="zoom-value" id="mapZoomValue">15</span>
+            <!-- 交互地图：可拖拽平移、滚轮/双指缩放；十字光标即水印取图中心。与安卓端实时 MapView 一致 -->
+            <div id="mapContainer" class="wm-leaflet rounded-xl border border-slate-200 dark:border-slate-700"></div>
+            <div class="flex items-center gap-2 mt-2">
+              <button type="button" id="locateBtn" onclick="getCurrentLocation()"
+                class="flex-1 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 active:scale-[.98]">
+                ⌖ 定位到当前位置
+              </button>
+              <button type="button" id="resetMapBtn" onclick="resetMapToSource()"
+                class="flex-1 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 active:scale-[.98]">
+                ⟳ 回到定位源
+              </button>
             </div>
-            <div id="mapPreview" style="display:none" class="mt-2">
-              <img id="mapPreviewImg" src="" class="w-full max-w-[360px] rounded-xl border border-slate-200 dark:border-slate-700">
-            </div>
-          </div>
-
-          <!-- 输出质量：分辨率保持原图不变，仅调节 JPEG 压缩（色彩精度/文件大小） -->
-          <div class="sm:col-span-2 mt-1">
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">输出质量</span>
-            </div>
-            <div class="quality-seg" id="qualitySeg">
-              <button type="button" data-q="1" onclick="setQuality(this)" class="q-opt" title="JPEG 质量 100%（近似无损，文件最大）">无损</button>
-              <button type="button" data-q="0.95" onclick="setQuality(this)" class="q-opt active" title="JPEG 质量 95%（默认，细节最佳）">高保真</button>
-              <button type="button" data-q="0.85" onclick="setQuality(this)" class="q-opt" title="JPEG 质量 85%（文件适中）">标准</button>
-              <button type="button" data-q="0.7" onclick="setQuality(this)" class="q-opt" title="JPEG 质量 70%（最省空间）">省空间</button>
-            </div>
+            <div id="locationInfo" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed"></div>
           </div>
         </div>
 
@@ -540,13 +583,15 @@
   <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
   <!-- jpeg-js: 纯JS JPEG编解码器，分块水印方案依赖 -->
   <script src="lib/jpeg-js.bundle.js"></script>
+  <!-- Leaflet 交互地图（本地化） -->
+  <script src="lib/leaflet/leaflet.js"></script>
 
   <!-- 应用脚本 -->
   <script src="js/coord-transform.js"></script>
   <script src="js/exif-utils.js"></script>
   <script src="js/watermark.js"></script>
-  <script src="js/watermark-chunked.js?v=12"></script>
-  <script src="js/app.js?v=12"></script>
+  <script src="js/watermark-chunked.js?v=20261216b"></script>
+  <script src="js/app.js?v=20261216b"></script>
 
   <script>
     // 配置卡片收起 / 展开

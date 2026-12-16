@@ -27,7 +27,7 @@
   if (window.WMDebug) return  // 避免热重载时重复初始化
   window.WMDebug = {
     schemaVersion: 4,
-    appVersion: 'v20260818-2252',
+    appVersion: 'v20261216-2320',
     startedAt: Date.now(),
     entries: [],   // {t, level, source, msg}
     photos: {},    // key -> { key, fileName, steps:[...], ...摘要字段 }
@@ -290,8 +290,8 @@ const WatermarkChunked = (() => {
     barCanvas.height = 1
     barCanvas = null
 
-    // 6. toBlob 编码 —— 不指定质量，让浏览器用默认质量（与原图接近，文件大小正常）
-    var blob = await canvasToBlob(canvas)
+    // 6. toBlob 编码 —— 质量阶梯自动降级：高质量优先，输出无效则逐级下调
+    var blob = await canvasToBlob(canvas, key)
 
     canvas.width = 1
     canvas.height = 1
@@ -358,12 +358,36 @@ const WatermarkChunked = (() => {
     return Math.min(1, Math.max(0.05, scale))
   }
 
-  function canvasToBlob(canvas) {
+  // 输出质量阶梯：从高质量开始编码，若输出无效/异常则逐级下调（UI 质量栏已移除，全自动）
+  // 最高档 0.95 等于旧 UI 默认「高保真」；逐级降到 0.6，兼顾画质与体积。
+  var QUALITY_LADDER = [0.95, 0.9, 0.82, 0.72, 0.6]
+  window.WM_QUALITY_LADDER = QUALITY_LADDER
+
+  function canvasToBlob(canvas, key) {
     return new Promise(function(resolve) {
-      canvas.toBlob(function(blob) {
-        resolve(blob)
-      }, 'image/jpeg')
-      // 不传 quality 参数 → 浏览器默认质量
+      var idx = 0
+      function attempt() {
+        if (idx >= QUALITY_LADDER.length) { resolve(null); return }
+        var q = QUALITY_LADDER[idx]
+        try {
+          canvas.toBlob(function(blob) {
+            if (blob && blob.size >= 100) {
+              if (idx > 0) {
+                WMLog('warn', '[编码] 质量 ' + QUALITY_LADDER[0] + ' 输出无效，已自动降级至 ' + q, 'chunked')
+              }
+              if (key) WMPhotoStep(key, 'encode-quality', { quality: q, fallbackLevel: idx })
+              resolve(blob)
+            } else {
+              idx++
+              attempt()
+            }
+          }, 'image/jpeg', q)
+        } catch (e) {
+          idx++
+          attempt()
+        }
+      }
+      attempt()
     })
   }
 
