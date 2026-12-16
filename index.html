@@ -7,11 +7,11 @@
 
   <!-- 书签/桌面图标：SVG 矢量优先，多尺寸 PNG 兜底 -->
   <!-- 每个图标 URL 带 ?v=版本号 作为缓存键：版本推进即 URL 变化，浏览器重新下载，书签在下次访问时拉取新版 -->
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=v20261216-2348">
-  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=v20261216-2348">
-  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=v20261216-2348">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=v20261216-2348">
-  <link rel="manifest" href="manifest.webmanifest?v=v20261216-2348">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=v20261216-2350">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=v20261216-2350">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=v20261216-2350">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=v20261216-2350">
+  <link rel="manifest" href="manifest.webmanifest?v=v20261216-2350">
   <meta name="theme-color" content="#f1f5f9">
 
   <!-- Leaflet 交互地图（本地化，避免 CDN 不稳定）：高德瓦片可拖拽/缩放，与安卓端实时地图一致 -->
@@ -273,22 +273,15 @@
     .wm-crosshair::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%); }
     .wm-crosshair::after { top: 50%; left: 0; height: 2px; width: 100%; transform: translateY(-50%); }
 
-    /* ===== 玻璃拟态卡片 ===== */
+    /* ===== 卡片：单层边框，不使用 ::before 伪边框，避免边缘双线重影 ===== */
     .glass-card {
       position: relative; border-radius: 20px;
-      background: rgba(255,255,255,.72); backdrop-filter: blur(14px);
-      border: 1px solid rgba(255,255,255,.5);
-      box-shadow: 0 8px 32px rgba(2,8,20,.08);
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 16px rgba(2,8,20,.05);
       overflow: hidden; transition: background .3s, border-color .3s, box-shadow .3s;
     }
-    html.dark .glass-card { background: rgba(21,32,58,.72); border-color: rgba(255,255,255,.08); box-shadow: 0 8px 32px rgba(0,0,0,.28); }
-    .glass-card::before {
-      content: ''; position: absolute; inset: 0; border-radius: 20px; padding: 1px;
-      background: linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,0));
-      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-      -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
-    }
-    html.dark .glass-card::before { background: linear-gradient(135deg, rgba(255,255,255,.12), rgba(255,255,255,0)); }
+    html.dark .glass-card { box-shadow: 0 4px 16px rgba(0,0,0,.2); }
 
     /* 渐变按钮 */
     .btn-gradient {
@@ -538,8 +531,8 @@
   <script src="js/coord-transform.js"></script>
   <script src="js/exif-utils.js"></script>
   <script src="js/watermark.js"></script>
-  <script src="js/watermark-chunked.js?v=20261216g"></script>
-  <script src="js/app.js?v=20261216g"></script>
+  <script src="js/watermark-chunked.js?v=20261216h"></script>
+  <script src="js/app.js?v=20261216h"></script>
 
   <script>
     // 日志卡片展开 / 收起
