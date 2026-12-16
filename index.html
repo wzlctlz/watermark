@@ -7,11 +7,11 @@
 
   <!-- 书签/桌面图标：SVG 矢量优先，多尺寸 PNG 兜底 -->
   <!-- 每个图标 URL 带 ?v=版本号 作为缓存键：版本推进即 URL 变化，浏览器重新下载，书签在下次访问时拉取新版 -->
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=v20261216-2350">
-  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=v20261216-2350">
-  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=v20261216-2350">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=v20261216-2350">
-  <link rel="manifest" href="manifest.webmanifest?v=v20261216-2350">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=v20261216-2352">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=v20261216-2352">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=v20261216-2352">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=v20261216-2352">
+  <link rel="manifest" href="manifest.webmanifest?v=v20261216-2352">
   <meta name="theme-color" content="#f1f5f9">
 
   <!-- Leaflet 交互地图（本地化，避免 CDN 不稳定）：高德瓦片可拖拽/缩放，与安卓端实时地图一致 -->
@@ -100,7 +100,7 @@
     /* ===== 照片网格（群成员头像式） ===== */
     .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
     .photo-item {
-      position: relative; border-radius: 16px; overflow: hidden; aspect-ratio: 1/1;
+      position: relative; border-radius: 8px; overflow: hidden; aspect-ratio: 1/1;
       background: var(--input-bg); cursor: pointer; border: none;
       /* 用 box-shadow 描边（不占布局），避免与选中渐变环的对齐/溢出错位 */
       box-shadow: 0 0 0 1px var(--border), 0 2px 6px rgba(0,0,0,.04);
@@ -117,7 +117,7 @@
        内部 .sel-ring-spin 是一个略大于容器的 conic-gradient，用 transform: rotate 持续旋转。
        形状动态变化由 .sel-ring 的 wmRingMorph（border-radius 形变）驱动，纯 CSS、iOS 全兼容。 */
     .sel-ring {
-      position: absolute; inset: 0; border-radius: 16px; pointer-events: none; z-index: 9; overflow: hidden;
+      position: absolute; inset: 0; border-radius: 8px; pointer-events: none; z-index: 9; overflow: hidden;
       /* 圆环遮罩：padding 即环厚，content-box 与全图 XOR 挖空中心，只留边框环 */
       padding: 4px;
       -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
@@ -141,11 +141,11 @@
     }
     /* 选中环边角持续形变（动态形状 / 波浪感），纯 border-radius 动画，iOS 全兼容 */
     @keyframes wmRingMorph {
-      0%   { border-radius: 16px 16px 16px 16px; }
-      25%  { border-radius: 20px 13px 18px 15px / 17px 14px 20px 13px; }
-      50%  { border-radius: 13px 20px 15px 18px / 14px 20px 13px 17px; }
-      75%  { border-radius: 18px 15px 20px 13px / 20px 13px 17px 14px; }
-      100% { border-radius: 16px 16px 16px 16px; }
+      0%   { border-radius: 8px 8px 8px 8px; }
+      25%  { border-radius: 10px 6.5px 9px 7.5px / 8.5px 7px 10px 6.5px; }
+      50%  { border-radius: 6.5px 10px 7.5px 9px / 7px 10px 6.5px 8.5px; }
+      75%  { border-radius: 9px 7.5px 10px 6.5px / 10px 6.5px 8.5px 7px; }
+      100% { border-radius: 8px 8px 8px 8px; }
     }
     .photo-item.select-mode:hover { box-shadow: 0 6px 16px rgba(16,185,129,.18); }
     .photo-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -160,7 +160,7 @@
     @media (hover: none) { .photo-item .btn-delete { opacity: .85; } }
     /* 左上角艺术角标：GPS 状态 + 半行艺术字分辨率 */
     .photo-item .corner { position: absolute; top: 7px; left: 7px; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; z-index: 5; pointer-events: none; }
-    .corner .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 9px;
+    .corner .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 5px;
       font-size: 10px; font-weight: 800; letter-spacing: .02em; color: #fff; line-height: 1.1;
       backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
       border: 1px solid rgba(255,255,255,.35); box-shadow: 0 2px 8px rgba(0,0,0,.35); }
@@ -176,7 +176,7 @@
 
     /* ===== 添加照片格（末尾 + 号） ===== */
     .add-cell {
-      aspect-ratio: 1/1; border-radius: 16px; border: 2px dashed var(--border);
+      aspect-ratio: 1/1; border-radius: 8px; border: 2px dashed var(--border);
       background: rgba(16,185,129,.04); cursor: pointer; display: flex; align-items: center; justify-content: center;
       transition: all .25s ease; min-height: 96px;
     }
@@ -196,11 +196,11 @@
     .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.82); z-index: 1000; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(4px); }
     .modal-overlay.active { display: flex; }
     .modal-content { max-width: 92vw; max-height: 92vh; position: relative; }
-    .modal-content img { max-width: 100%; max-height: 90vh; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+    .modal-content img { max-width: 100%; max-height: 90vh; border-radius: 6px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
     .modal-close { position: absolute; top: -14px; right: -14px; width: 34px; height: 34px; border-radius: 50%; background: #fff; border: none; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,.4); z-index: 10; }
 
     /* ===== 日志区 ===== */
-    .log-area { height: 180px; overflow-y: auto; background: var(--log-bg); color: var(--log-text); padding: 12px 14px; border-radius: 12px; font-family: 'Consolas','Monaco','SF Mono', monospace; font-size: 11px; line-height: 1.7; }
+    .log-area { height: 180px; overflow-y: auto; background: var(--log-bg); color: var(--log-text); padding: 12px 14px; border-radius: 6px; font-family: 'Consolas','Monaco','SF Mono', monospace; font-size: 11px; line-height: 1.7; }
     .log-ok { color: #34d399; }
     .log-warn { color: #fbbf24; }
     .log-err { color: #f87171; }
@@ -275,13 +275,18 @@
 
     /* ===== 卡片：单层边框，不使用 ::before 伪边框，避免边缘双线重影 ===== */
     .glass-card {
-      position: relative; border-radius: 20px;
+      position: relative; border-radius: 10px;
       background: var(--card);
       border: 1px solid var(--border);
       box-shadow: 0 4px 16px rgba(2,8,20,.05);
       overflow: hidden; transition: background .3s, border-color .3s, box-shadow .3s;
     }
     html.dark .glass-card { box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+
+    /* Tailwind 工具类圆角统一减半（容器/按钮），圆形与胶囊形保持不变 */
+    .rounded-lg { border-radius: 4px !important; }
+    .rounded-xl { border-radius: 6px !important; }
+    .rounded-2xl { border-radius: 8px !important; }
 
     /* 渐变按钮 */
     .btn-gradient {
@@ -319,7 +324,7 @@
       main.space-y-5 > * + * { margin-top: 8px !important; }
 
       /* 卡片内边距（单层容器，padding 直接在 section 上） */
-      .glass-card { border-radius: 14px !important; }
+      .glass-card { border-radius: 7px !important; }
       .glass-card.p-5 { padding: 8px 10px !important; }
       .glass-card h2 { font-size: 13px !important; }
 
@@ -329,7 +334,7 @@
 
       /* 照片格：更小，单排更多 */
       .photo-grid { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)) !important; gap: 7px !important; }
-      .photo-item, .add-cell { border-radius: 12px !important; }
+      .photo-item, .add-cell { border-radius: 6px !important; }
       .add-cell { min-height: 72px !important; }
       .add-cell .plus { width: 30px !important; height: 30px !important; }
       .add-cell .plus::before { height: 20px !important; }
@@ -338,7 +343,7 @@
       /* 水印配置：单列，每条信息两行（名称+开关 / 输入框），加大行距避免拥挤 */
       #configBody > div.grid { grid-template-columns: 1fr !important; gap: 14px !important; }
       #configBody .mb-1\.5 { margin-bottom: 6px !important; }
-      #configBody input[type=text] { padding: 6px 10px !important; font-size: 12px !important; border-radius: 8px !important; line-height: 1.4 !important; }
+      #configBody input[type=text] { padding: 6px 10px !important; font-size: 12px !important; border-radius: 4px !important; line-height: 1.4 !important; }
       #configBody .switch { width: 32px !important; height: 18px !important; }
       #configBody .switch .slider:before { height: 14px !important; width: 14px !important; }
       #configBody .switch input:checked + .slider:before { transform: translateX(14px) !important; }
@@ -350,8 +355,8 @@
       #configBody .mt-2 button { padding: 4px 8px !important; font-size: 11px !important; }
 
       /* 操作按钮：四键同排，同尺寸 */
-      .btn-gradient, .btn-ghost { border-radius: 10px !important; }
-      section.grid button { padding-top: 9px !important; padding-bottom: 9px !important; padding-left: 2px !important; padding-right: 2px !important; border-radius: 10px !important; font-size: 12px !important; }
+      .btn-gradient, .btn-ghost { border-radius: 5px !important; }
+      section.grid button { padding-top: 9px !important; padding-bottom: 9px !important; padding-left: 2px !important; padding-right: 2px !important; border-radius: 5px !important; font-size: 12px !important; }
 
       /* 日志头 */
       #logCard > div.px-5 { padding: 5px 10px !important; }
@@ -531,8 +536,8 @@
   <script src="js/coord-transform.js"></script>
   <script src="js/exif-utils.js"></script>
   <script src="js/watermark.js"></script>
-  <script src="js/watermark-chunked.js?v=20261216h"></script>
-  <script src="js/app.js?v=20261216h"></script>
+  <script src="js/watermark-chunked.js?v=20261216i"></script>
+  <script src="js/app.js?v=20261216i"></script>
 
   <script>
     // 日志卡片展开 / 收起
