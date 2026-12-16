@@ -10,7 +10,7 @@ const AMAP_WEB_KEY = '1b67b1cda76952d5d05398af1dc1ba3e'
 
 // 应用版本（与调试导出 schema 对应）
 // 版本号格式：vYYYYMMDD（不含连字符）
-const APP_VERSION = 'v20261216-2346'
+const APP_VERSION = 'v20261216-2348'
 // 资源占用限制（MB），超过阈值时自动延迟处理释放内存
 const MEM_LIMIT_MB = 350
 // 内存压力检测间隔（ms）
@@ -641,10 +641,10 @@ function updateUI() {
     if (state.processed.has(key)) doneCount++
   })
 
-  document.getElementById('statTotal').textContent = state.files.length
-  document.getElementById('statGps').textContent = gpsCount
-  document.getElementById('statNoGps').textContent = noGpsCount
-  document.getElementById('statDone').textContent = doneCount
+  ;[['statTotal', state.files.length], ['statGps', gpsCount], ['statNoGps', noGpsCount], ['statDone', doneCount]].forEach(function(pair) {
+    var el = document.getElementById(pair[0])
+    if (el) el.textContent = pair[1]
+  })
 
   // 先脱离加号格，避免下面的清空操作把它销毁；finally 中始终重新追加到末尾
   var addCell = document.getElementById('addCell')
