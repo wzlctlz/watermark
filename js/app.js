@@ -10,7 +10,7 @@ const AMAP_WEB_KEY = '1b67b1cda76952d5d05398af1dc1ba3e'
 
 // 应用版本（与调试导出 schema 对应）
 // 版本号格式：vYYYYMMDD（不含连字符）
-const APP_VERSION = 'v20261216-2352'
+const APP_VERSION = 'v20261216-2354'
 // 资源占用限制（MB），超过阈值时自动延迟处理释放内存
 const MEM_LIMIT_MB = 350
 // 内存压力检测间隔（ms）
@@ -319,58 +319,18 @@ function resetToHome() {
   }
 }
 
-// ===== 全屏 / 取消全屏 =====
-// 使用浏览器原生 Fullscreen API：
-// - 桌面浏览器（Chrome / Edge / Firefox）进入全屏会隐藏地址栏与导航栏；退出后自动恢复
-// - iOS Safari 自 iOS 13 起支持，但地址栏隐藏程度依版本而定；PWA 独立模式下本无地址栏
-function toggleFullscreen() {
+// ===== 关闭窗口 =====
+// window.close() 仅对脚本打开的窗口/PWA 生效；普通标签页会被浏览器安全策略拦截，
+// 此时给出提示，让用户手动关闭标签页（浏览器限制，网页无法绕过）。
+function closeWindow() {
   try {
-    var doc = document
-    var fsEl = doc.fullscreenElement || doc.webkitFullscreenElement ||
-               doc.mozFullScreenElement || doc.msFullscreenElement
-    if (fsEl) {
-      // 处于全屏 → 退出（地址栏 / 导航栏自动恢复）
-      if (doc.exitFullscreen) doc.exitFullscreen()
-      else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen()
-      else if (doc.mozCancelFullScreen) doc.mozCancelFullScreen()
-      else if (doc.msExitFullscreen) doc.msExitFullscreen()
-      log('[全屏] 已退出，恢复地址栏 / 导航栏', 'info')
-    } else {
-      // 非全屏 → 进入
-      var el = doc.documentElement
-      if (el.requestFullscreen) el.requestFullscreen()
-      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen()
-      else if (el.mozRequestFullScreen) el.mozRequestFullScreen()
-      else if (el.msRequestFullscreen) el.msRequestFullscreen()
-      log('[全屏] 已进入，隐藏地址栏 / 导航栏', 'info')
-    }
-  } catch (e) {
-    console.error('[全屏] 失败:', e)
-    showToast('当前浏览器不支持全屏，或需在点击时触发')
-  }
+    window.close()
+  } catch (e) {}
+  // 延时检测：若窗口仍在，说明被浏览器拦截
+  setTimeout(function () {
+    if (!window.closed) showToast('请手动关闭此标签页（浏览器限制网页直接关闭）')
+  }, 250)
 }
-
-// 根据全屏状态同步按钮图标（非全屏＝展开图标，全屏中＝收起图标）
-function updateFullscreenIcon() {
-  var doc = document
-  var fsEl = doc.fullscreenElement || doc.webkitFullscreenElement ||
-             doc.mozFullScreenElement || doc.msFullscreenElement
-  var icon = document.getElementById('fullscreenIcon')
-  if (!icon) return
-  if (fsEl) {
-    // 全屏中 → 收起（四角向内）
-    icon.innerHTML = '<path d="M6 4H4V6M10 4H12V6M12 10V12H10M4 10H6V12"/>'
-  } else {
-    // 非全屏 → 展开（四角向外）
-    icon.innerHTML = '<path d="M3 6V3H6M10 3H13V6M13 10V13H10M6 13H3V10"/>'
-  }
-}
-
-// 监听全屏状态变化，自动同步图标（含 iOS Safari 的 webkit 前缀事件）
-;['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(function (ev) {
-  document.addEventListener(ev, updateFullscreenIcon)
-})
-updateFullscreenIcon()
 
 // ===== 拖拽支持 =====
 function setupDragDrop() {

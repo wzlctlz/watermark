@@ -7,11 +7,11 @@
 
   <!-- 书签/桌面图标：SVG 矢量优先，多尺寸 PNG 兜底 -->
   <!-- 每个图标 URL 带 ?v=版本号 作为缓存键：版本推进即 URL 变化，浏览器重新下载，书签在下次访问时拉取新版 -->
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=v20261216-2352">
-  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=v20261216-2352">
-  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=v20261216-2352">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=v20261216-2352">
-  <link rel="manifest" href="manifest.webmanifest?v=v20261216-2352">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=v20261216-2354">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=v20261216-2354">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=v20261216-2354">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=v20261216-2354">
+  <link rel="manifest" href="manifest.webmanifest?v=v20261216-2354">
   <meta name="theme-color" content="#f1f5f9">
 
   <!-- Leaflet 交互地图（本地化，避免 CDN 不稳定）：高德瓦片可拖拽/缩放，与安卓端实时地图一致 -->
@@ -378,11 +378,18 @@
           <span id="themeIcon">🌐</span>
           <span id="themeLabel" class="hidden sm:inline text-xs">跟随系统</span>
         </button>
-        <!-- 全屏 / 取消全屏（退出全屏后浏览器自动恢复地址栏/导航栏） -->
-        <button id="fullscreenBtn" onclick="toggleFullscreen()" title="全屏 / 取消全屏"
-          class="group flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition text-sm">
-          <svg id="fullscreenIcon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3"/>
+        <!-- 重载 -->
+        <button onclick="location.reload()" title="重载页面"
+          class="group flex items-center justify-center px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition text-sm">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13.5 5.5A6 6 0 1 0 14 9M13.5 2v3.5H10"/>
+          </svg>
+        </button>
+        <!-- 关闭（对脚本打开的窗口有效；普通标签页受浏览器安全限制可能无法关闭） -->
+        <button onclick="closeWindow()" title="关闭页面"
+          class="group flex items-center justify-center px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-red-500 transition text-sm">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3l10 10M13 3L3 13"/>
           </svg>
         </button>
       </div>
@@ -536,8 +543,8 @@
   <script src="js/coord-transform.js"></script>
   <script src="js/exif-utils.js"></script>
   <script src="js/watermark.js"></script>
-  <script src="js/watermark-chunked.js?v=20261216i"></script>
-  <script src="js/app.js?v=20261216i"></script>
+  <script src="js/watermark-chunked.js?v=20261216j"></script>
+  <script src="js/app.js?v=20261216j"></script>
 
   <script>
     // 日志卡片展开 / 收起
