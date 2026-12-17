@@ -10,7 +10,7 @@ const AMAP_WEB_KEY = '1b67b1cda76952d5d05398af1dc1ba3e'
 
 // 应用版本（与调试导出 schema 对应）
 // 版本号格式：vYYYYMMDD（不含连字符）
-const APP_VERSION = 'v20261216-2354'
+const APP_VERSION = 'v20261216-2356'
 // 资源占用限制（MB），超过阈值时自动延迟处理释放内存
 const MEM_LIMIT_MB = 350
 // 内存压力检测间隔（ms）
@@ -40,6 +40,7 @@ const state = {
   mapMarker: null,      // 定位源标记
   mapReady: false,
   mapSyncTimer: null,   // 地图拖动/缩放后的防抖定时器（地址+水印图同步）
+  locGen: 0,            // 定位源代次：每次设置新定位源自增，作废旧异步回调，防止上一轮地址串到新一轮
 }
 
 // ===== 强制刷新书签/桌面图标（浏览器无直接 API，靠改 URL 缓存键实现）=====
@@ -310,8 +311,14 @@ function resetToHome() {
     state.selectMode = false
     state.selectedIdx = -1
     state.sharedMapImg = null
+    state.locGen++
+    clearTimeout(state.mapSyncTimer)
     var locInfo = document.getElementById('locationInfo')
     if (locInfo) locInfo.textContent = ''
+    var addrInput = document.getElementById('addressText')
+    if (addrInput) addrInput.value = ''
+    var coordsInput = document.getElementById('coordsText')
+    if (coordsInput) coordsInput.value = ''
     updateUI()
     window.scrollTo({ top: 0, behavior: 'auto' })
   } catch (e) {
@@ -846,6 +853,7 @@ async function selectPhotoForInfo(idx) {
  * @param {boolean} moveMap 是否把交互地图移动到该坐标（自动选取为 true，地图拖动回调为 false）
  */
 async function applyLocationSource(wgsLng, wgsLat, label, moveMap) {
+  var gen = ++state.locGen   // 新一轮定位：递增代次，作废旧回调
   state.sharedWgsLng = wgsLng
   state.sharedWgsLat = wgsLat
   var gcj = CoordTransform.wgs84ToGcj02(wgsLng, wgsLat)
@@ -853,17 +861,21 @@ async function applyLocationSource(wgsLng, wgsLat, label, moveMap) {
   state.sharedGcjLat = gcj.lat
   state.sharedAddress = null
   document.getElementById('coordsText').value = gcj.lng.toFixed(6) + 'E, ' + gcj.lat.toFixed(6) + 'N'
+  // 关键：立即清空地址框，避免新一轮定位期间残留上一轮地址；新地址由下面的逆地理编码回填
+  document.getElementById('addressText').value = ''
   log('[定位源] ' + label + ' → GCJ02(' + gcj.lng.toFixed(6) + ',' + gcj.lat.toFixed(6) + ')', 'ok')
 
   if (AMAP_WEB_KEY) {
     try {
       var addr = await reverseGeocode(gcj.lng, gcj.lat, AMAP_WEB_KEY)
+      if (gen !== state.locGen) { log('[定位源] 丢弃过期地址回调（已被新一轮定位取代）', 'info'); return }
       state.sharedAddress = addr
       document.getElementById('addressText').value = addr || ''
       log('[定位源] 地址: ' + addr, 'ok')
-    } catch (e) { log('[定位源] 逆地理编码失败: ' + e.message, 'warn') }
+    } catch (e) { if (gen === state.locGen) log('[定位源] 逆地理编码失败: ' + e.message, 'warn') }
   }
 
+  if (gen !== state.locGen) return
   if (moveMap) syncMapToSource(true)
   updateUI()
 }
@@ -956,6 +968,7 @@ function syncMapToSource(fitZoom) {
 /** 交互地图视野变化后：以中心点为定位源，反算 WGS84，同步坐标框/地址/水印图 */
 async function syncMapViewToSource() {
   if (!state.mapReady || !state.map) return
+  var gen = ++state.locGen
   var c = state.map.getCenter()
   var gcjLng = c.lng, gcjLat = c.lat
   var wgs = CoordTransform.gcj02ToWgs84(gcjLng, gcjLat)
@@ -964,17 +977,20 @@ async function syncMapViewToSource() {
   state.sharedWgsLng = wgs.lng
   state.sharedWgsLat = wgs.lat
   document.getElementById('coordsText').value = gcjLng.toFixed(6) + 'E, ' + gcjLat.toFixed(6) + 'N'
+  document.getElementById('addressText').value = ''
   log('[地图] 视野中心变更 → GCJ02(' + gcjLng.toFixed(6) + ',' + gcjLat.toFixed(6) + ')', 'info')
 
   // 地址防抖同步（与安卓端 scheduleAddressSync 一致）
   if (AMAP_WEB_KEY) {
     try {
       var addr = await reverseGeocode(gcjLng, gcjLat, AMAP_WEB_KEY)
+      if (gen !== state.locGen) return
       state.sharedAddress = addr
       document.getElementById('addressText').value = addr || ''
       log('[地图] 逆地理: ' + addr, 'ok')
-    } catch (e) { log('[地图] 逆地理失败: ' + e.message, 'warn') }
+    } catch (e) { if (gen === state.locGen) log('[地图] 逆地理失败: ' + e.message, 'warn') }
   }
+  if (gen !== state.locGen) return
   refreshWatermarkMapImage()
 }
 
@@ -1532,11 +1548,18 @@ function clearAll() {
   state.sharedAddress = null
   state.selectMode = false
   state.selectedIdx = -1
+  state.locGen++   // 作废上一轮仍在飞的逆地理回调，防止其回填旧地址
+  clearTimeout(state.mapSyncTimer)
 
   // 清除水印地图图（交互地图保留，下次添加照片后自动取定位源）
   state.sharedMapImg = null
   var locInfo = document.getElementById('locationInfo')
   if (locInfo) locInfo.textContent = ''
+  // 同步清空定位相关输入框，避免界面残留上一轮地址/坐标
+  var addrInput = document.getElementById('addressText')
+  if (addrInput) addrInput.value = ''
+  var coordsInput = document.getElementById('coordsText')
+  if (coordsInput) coordsInput.value = ''
 
   document.getElementById('progressArea').style.display = 'none'
 
